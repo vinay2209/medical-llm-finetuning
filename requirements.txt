@@ -1,0 +1,13 @@
+torch>=2.1.0
+transformers==4.42.4
+datasets==2.20.0
+peft==0.11.1
+trl==0.9.6
+accelerate==0.31.0
+bitsandbytes==0.43.1
+sentencepiece==0.2.0
+scipy==1.13.1
+evaluate==0.4.2
+pyyaml==6.0.1
+tqdm==4.66.4
+pytest==8.2.2

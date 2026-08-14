@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# Data & model artifacts
+data/raw/
+data/processed/
+outputs/
+checkpoints/
+*.bin
+*.safetensors
+*.pt
+
+# Experiment tracking
+wandb/
+runs/
+
+# Env / secrets
+.env
+.env.*
+
+# OS
+.DS_Store

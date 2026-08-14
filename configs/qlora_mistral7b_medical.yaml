@@ -1,0 +1,68 @@
+# QLoRA fine-tuning config: Mistral-7B-Instruct on medical instruction data.
+# Tuned for a single 16-24GB GPU (e.g. Colab A100/T4-high-mem, RTX 4090, RunPod).
+
+model:
+  base_model_id: mistralai/Mistral-7B-Instruct-v0.2
+  trust_remote_code: false
+  use_flash_attention_2: false  # set true if your GPU/driver supports it
+
+quantization:
+  load_in_4bit: true
+  bnb_4bit_quant_type: nf4
+  bnb_4bit_compute_dtype: bfloat16
+  bnb_4bit_use_double_quant: true
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  bias: none
+  task_type: CAUSAL_LM
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+
+dataset:
+  name: medalpaca/medical_meadow_medqa
+  text_split: train
+  val_fraction: 0.05
+  test_fraction: 0.05
+  seed: 42
+  max_seq_length: 1024
+  # Cap total examples for a fast/cheap demo run; set to null to use the full dataset.
+  max_examples: 8000
+
+training:
+  output_dir: outputs/mistral7b-medqa-qlora
+  num_train_epochs: 3
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 4
+  gradient_accumulation_steps: 4
+  gradient_checkpointing: true
+  learning_rate: 2.0e-4
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.03
+  weight_decay: 0.001
+  optim: paged_adamw_8bit
+  max_grad_norm: 0.3
+  logging_steps: 10
+  eval_strategy: steps
+  eval_steps: 100
+  save_strategy: steps
+  save_steps: 100
+  save_total_limit: 2
+  bf16: true
+  fp16: false
+  report_to: none
+  seed: 42
+
+inference:
+  max_new_tokens: 256
+  temperature: 0.2
+  top_p: 0.9
+  do_sample: true
