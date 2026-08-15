@@ -1,0 +1,11 @@
+W0815 15:30:12.887000 91909 .venv-cpu/lib/python3.11/site-packages/torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.
+Generating train split: 0 examples [00:00, ? examples/s]Generating train split: 61 examples [00:00, 5782.63 examples/s]
+/Users/vinayparihar/Desktop/medical-llm-finetuning/.venv-cpu/lib/python3.11/site-packages/transformers/generation/configuration_utils.py:540: UserWarning: `do_sample` is set to `False`. However, `temperature` is set to `0.2` -- this flag is only used in sample-based generation modes. You should set `do_sample=True` or unset `temperature`.
+  warnings.warn(
+/Users/vinayparihar/Desktop/medical-llm-finetuning/.venv-cpu/lib/python3.11/site-packages/transformers/generation/configuration_utils.py:545: UserWarning: `do_sample` is set to `False`. However, `top_p` is set to `0.9` -- this flag is only used in sample-based generation modes. You should set `do_sample=True` or unset `top_p`.
+  warnings.warn(
+Evaluated 61 examples
+Exact match accuracy:      0.000%
+Reference-substring rate:  1.639%
+Predictions written to results/base_model_predictions.jsonl
+EXIT CODE: 0

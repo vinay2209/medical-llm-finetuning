@@ -1,0 +1,19 @@
+# Cleaned training log (raw tqdm progress bars + repeated truncation warnings stripped).
+# 99 examples in this run triggered a 'response key not found' truncation warning at
+# max_seq_length=256 (long USMLE vignettes exceed the cap) - see README/results writeup.
+# Full unfiltered output was ~870 lines; this keeps the signal: config, loss curve, final metrics.
+
+train examples: 209 | val examples: 30
+{'loss': 1.731, 'grad_norm': 1.5842430591583252, 'learning_rate': 0.0001982973099683902, 'epoch': 0.09}
+{'loss': 0.6272, 'grad_norm': 5.682742118835449, 'learning_rate': 0.00018810121942857845, 'epoch': 0.19}
+{'loss': 0.3335, 'grad_norm': 1.1141951084136963, 'learning_rate': 0.0001696133945962927, 'epoch': 0.28}
+{'loss': 0.3587, 'grad_norm': 1.2336429357528687, 'learning_rate': 0.00014457383557765386, 'epoch': 0.38}
+{'loss': 0.2389, 'grad_norm': 0.519771933555603, 'learning_rate': 0.00011533916548786857, 'epoch': 0.47}
+{'loss': 0.2721, 'grad_norm': 0.5303173661231995, 'learning_rate': 8.466083451213144e-05, 'epoch': 0.57}
+{'loss': 0.2431, 'grad_norm': 0.8291070461273193, 'learning_rate': 5.542616442234618e-05, 'epoch': 0.66}
+{'loss': 0.2076, 'grad_norm': 0.2265421599149704, 'learning_rate': 3.0386605403707346e-05, 'epoch': 0.75}
+{'loss': 0.2142, 'grad_norm': 1.408017873764038, 'learning_rate': 1.1898780571421552e-05, 'epoch': 0.85}
+{'loss': 0.2665, 'grad_norm': 0.5095092058181763, 'learning_rate': 1.7026900316098215e-06, 'epoch': 0.94}
+{'train_runtime': 563.636, 'train_samples_per_second': 0.371, 'train_steps_per_second': 0.094, 'train_loss': 0.43484641695922277, 'epoch': 1.0}
+Adapter + tokenizer saved to outputs/smollm2-360m-medqa-lora-cpu
+EXIT CODE: 0

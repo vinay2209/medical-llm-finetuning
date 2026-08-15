@@ -45,19 +45,28 @@ def main() -> None:
 
     tokenizer = AutoTokenizer.from_pretrained(args.adapter_path)
 
-    bnb_config = BitsAndBytesConfig(
-        load_in_4bit=quant_cfg["load_in_4bit"],
-        bnb_4bit_quant_type=quant_cfg["bnb_4bit_quant_type"],
-        bnb_4bit_compute_dtype=getattr(torch, quant_cfg["bnb_4bit_compute_dtype"]),
-        bnb_4bit_use_double_quant=quant_cfg["bnb_4bit_use_double_quant"],
-    )
-
-    base_model = AutoModelForCausalLM.from_pretrained(
-        model_cfg["base_model_id"],
-        quantization_config=bnb_config,
-        device_map="auto",
-    )
+    if quant_cfg.get("load_in_4bit", True):
+        bnb_config = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type=quant_cfg["bnb_4bit_quant_type"],
+            bnb_4bit_compute_dtype=getattr(torch, quant_cfg["bnb_4bit_compute_dtype"]),
+            bnb_4bit_use_double_quant=quant_cfg["bnb_4bit_use_double_quant"],
+        )
+        base_model = AutoModelForCausalLM.from_pretrained(
+            model_cfg["base_model_id"],
+            quantization_config=bnb_config,
+            device_map="auto",
+        )
+    else:
+        # See src/train.py for why device_map is avoided here (MPS meta-dispatch bug).
+        base_model = AutoModelForCausalLM.from_pretrained(
+            model_cfg["base_model_id"],
+            torch_dtype=getattr(torch, model_cfg.get("torch_dtype", "float32")),
+            low_cpu_mem_usage=False,
+        )
+        base_model = base_model.to(model_cfg.get("device_map", "cpu"))
     model = PeftModel.from_pretrained(base_model, args.adapter_path)
+    model = model.to(base_model.device)
     if args.merge_adapter:
         model = model.merge_and_unload()
     model.eval()

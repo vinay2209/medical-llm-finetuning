@@ -1,0 +1,72 @@
+# Small-scale CPU/MPS reproduction of the same LoRA fine-tuning pipeline as
+# configs/qlora_mistral7b_medical.yaml, using a much smaller base model so it
+# can actually be trained and evaluated on a laptop (no CUDA GPU / bitsandbytes).
+#
+# This exists to produce *real, non-fabricated* before/after accuracy numbers
+# for the README's Results section. It is a downscaled stand-in — see
+# results/smoketest_results.md for the full writeup and the main Mistral-7B
+# config for the intended production target (requires a CUDA GPU to run).
+
+model:
+  base_model_id: HuggingFaceTB/SmolLM2-360M-Instruct
+  trust_remote_code: false
+  torch_dtype: float32
+  device_map: cpu  # MPS hits a meta-tensor materialization bug with this transformers/peft/accelerate combo
+
+quantization:
+  load_in_4bit: false  # no bitsandbytes on CPU/MPS; plain LoRA on a full-precision base model
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  bias: none
+  task_type: CAUSAL_LM
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+
+dataset:
+  name: medalpaca/medical_meadow_medqa
+  text_split: train
+  val_fraction: 0.1
+  test_fraction: 0.2
+  seed: 42
+  max_seq_length: 256
+  max_examples: 300
+
+training:
+  output_dir: outputs/smollm2-360m-medqa-lora-cpu
+  num_train_epochs: 1
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 4
+  gradient_accumulation_steps: 1
+  gradient_checkpointing: false
+  learning_rate: 2.0e-4
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.03
+  weight_decay: 0.001
+  optim: adamw_torch
+  max_grad_norm: 0.3
+  logging_steps: 5
+  eval_strategy: "no"
+  eval_steps: 1000000
+  save_strategy: "no"
+  save_steps: 1000000
+  save_total_limit: 1
+  bf16: false
+  fp16: false
+  report_to: none
+  seed: 42
+  use_cpu: true
+
+inference:
+  max_new_tokens: 128
+  temperature: 0.2
+  top_p: 0.9
+  do_sample: true

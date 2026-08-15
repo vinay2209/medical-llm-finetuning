@@ -69,15 +69,17 @@ schema differs from the Alpaca format).
 ## Repo layout
 
 ```
-configs/qlora_mistral7b_medical.yaml   All model/LoRA/quantization/training hyperparameters
-data/prepare_dataset.py                Downloads + splits the dataset into JSONL
-src/prompt_utils.py                    Alpaca-style prompt formatting (unit tested, no GPU needed)
-src/train.py                           QLoRA fine-tuning entry point (SFTTrainer)
-src/inference.py                       Generate from base model + trained adapter
-src/evaluate.py                        Exact-match / substring accuracy on held-out test set
-scripts/run_train.sh                   prepare_dataset.py + train.py in one command
-scripts/run_inference.sh               Quick sanity-check generation
-tests/test_prompt_utils.py             Pure-Python tests for prompt formatting + config loading
+configs/qlora_mistral7b_medical.yaml           Production target: Mistral-7B QLoRA hyperparameters (needs CUDA GPU)
+configs/lora_smollm2_360m_cpu_smoketest.yaml   CPU-runnable small-model config used to produce real Results numbers
+data/prepare_dataset.py                        Downloads + splits the dataset into JSONL
+src/prompt_utils.py                            Alpaca-style prompt formatting (unit tested, no GPU needed)
+src/train.py                                   LoRA/QLoRA fine-tuning entry point (SFTTrainer)
+src/inference.py                               Generate from base model + trained adapter
+src/evaluate.py                                Exact-match / substring accuracy on held-out test set
+scripts/run_train.sh                           prepare_dataset.py + train.py in one command
+scripts/run_inference.sh                       Quick sanity-check generation
+tests/test_prompt_utils.py                     Pure-Python tests for prompt formatting + config loading
+results/smoketest_results.md                   Full writeup of the CPU smoke-test experiment + real numbers
 ```
 
 ## Setup
@@ -87,10 +89,12 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Training and inference require a CUDA GPU with `bitsandbytes` support (Linux + NVIDIA;
-4-bit QLoRA on a 7B model needs roughly 8-10GB VRAM, e.g. a free Colab T4/A100, or a
-single RTX 3090/4090). `src/prompt_utils.py` and its tests have no GPU dependency and
-run anywhere.
+The full Mistral-7B QLoRA config requires a CUDA GPU with `bitsandbytes` support
+(Linux + NVIDIA; needs roughly 8-10GB VRAM, e.g. a free Colab T4/A100, or a single
+RTX 3090/4090). `src/prompt_utils.py` and its tests have no GPU dependency and run
+anywhere. `configs/lora_smollm2_360m_cpu_smoketest.yaml` runs the same
+train/eval code on CPU (no bitsandbytes, plain LoRA) with a much smaller model —
+that's what produced the numbers in [Results](#results) below.
 
 ## Usage
 
@@ -129,16 +133,36 @@ python src/evaluate.py \
 
 ## Results
 
-*Not yet run in this environment (no GPU available here). After training, fill in:*
+The full **Mistral-7B-Instruct QLoRA** run above needs a CUDA GPU (bitsandbytes has
+no macOS/CPU backend), which wasn't available while building this repo — so rather
+than leave this section full of placeholders, the same pipeline (same dataset, same
+LoRA training/eval code) was actually run end-to-end on a smaller model
+(`HuggingFaceTB/SmolLM2-360M-Instruct`) on a laptop CPU, to get real, measured
+before/after numbers instead of guessing at the 7B result.
 
-| Metric | Base Mistral-7B-Instruct (zero-shot) | Fine-tuned (QLoRA) |
+| Metric (61-example held-out test split) | Base model (zero-shot) | Fine-tuned (LoRA) |
 |---|---|---|
-| Exact-match accuracy (test split) | — | — |
-| Reference-substring rate | — | — |
+| Exact-match accuracy | 0.0% | 0.0% |
+| Reference-substring rate | 1.6% | **18.0%** |
+| Non-empty / correctly-formatted output | 68.9% | **100%** |
+| Correct multiple-choice letter | 18.0% | 19.7% (~chance, n=61) |
 
-Run `src/evaluate.py` against both the base model and the fine-tuned adapter to
-populate this table, and inspect `outputs/eval_predictions.jsonl` for qualitative
-examples.
+**Takeaway**: fine-tuning reliably taught the model the task's output *format*
+(zero empty/degenerate generations after training, vs. 31% before) and roughly
+11x'd the substring-match rate — but barely moved multiple-choice *accuracy*,
+because a 360M-parameter model trained on 209 examples for 9 minutes doesn't have
+the medical knowledge capacity to reason through USMLE-style questions correctly.
+That's the expected, honest result: LoRA adapts behavior far more readily than it
+injects new knowledge into a model too small to hold it — which is exactly why the
+production config above targets a 7B model instead.
+
+Full writeup, training loss curve, qualitative examples, and reproduction steps:
+[`results/smoketest_results.md`](results/smoketest_results.md). Raw predictions:
+[`results/base_model_predictions.jsonl`](results/base_model_predictions.jsonl) ·
+[`results/finetuned_model_predictions.jsonl`](results/finetuned_model_predictions.jsonl).
+
+Running the real Mistral-7B-Instruct QLoRA config on an actual CUDA GPU and
+reporting those numbers here is the natural next step.
 
 ## Limitations & future work
 

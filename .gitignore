@@ -2,12 +2,14 @@
 __pycache__/
 *.pyc
 .venv/
+.venv*/
 venv/
 *.egg-info/
 
 # Data & model artifacts
 data/raw/
 data/processed/
+data/processed_*/
 outputs/
 checkpoints/
 *.bin

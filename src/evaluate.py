@@ -29,7 +29,11 @@ from src.prompt_utils import build_prompt, load_config  # noqa: E402
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/qlora_mistral7b_medical.yaml")
-    parser.add_argument("--adapter-path", required=True)
+    parser.add_argument(
+        "--adapter-path",
+        default=None,
+        help="Path to a trained LoRA adapter. Omit to evaluate the zero-shot base model.",
+    )
     parser.add_argument("--data-dir", default="data/processed")
     parser.add_argument("--max-examples", type=int, default=200)
     parser.add_argument("--output", default="outputs/eval_predictions.jsonl")
@@ -62,17 +66,32 @@ def main() -> None:
     if args.max_examples:
         test_ds = test_ds.select(range(min(args.max_examples, len(test_ds))))
 
-    tokenizer = AutoTokenizer.from_pretrained(args.adapter_path)
-    bnb_config = BitsAndBytesConfig(
-        load_in_4bit=quant_cfg["load_in_4bit"],
-        bnb_4bit_quant_type=quant_cfg["bnb_4bit_quant_type"],
-        bnb_4bit_compute_dtype=getattr(torch, quant_cfg["bnb_4bit_compute_dtype"]),
-        bnb_4bit_use_double_quant=quant_cfg["bnb_4bit_use_double_quant"],
-    )
-    base_model = AutoModelForCausalLM.from_pretrained(
-        model_cfg["base_model_id"], quantization_config=bnb_config, device_map="auto"
-    )
-    model = PeftModel.from_pretrained(base_model, args.adapter_path)
+    tokenizer_source = args.adapter_path if args.adapter_path else model_cfg["base_model_id"]
+    tokenizer = AutoTokenizer.from_pretrained(tokenizer_source)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+
+    if quant_cfg.get("load_in_4bit", True):
+        bnb_config = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type=quant_cfg["bnb_4bit_quant_type"],
+            bnb_4bit_compute_dtype=getattr(torch, quant_cfg["bnb_4bit_compute_dtype"]),
+            bnb_4bit_use_double_quant=quant_cfg["bnb_4bit_use_double_quant"],
+        )
+        base_model = AutoModelForCausalLM.from_pretrained(
+            model_cfg["base_model_id"], quantization_config=bnb_config, device_map="auto"
+        )
+    else:
+        # See src/train.py for why device_map is avoided here (MPS meta-dispatch bug).
+        base_model = AutoModelForCausalLM.from_pretrained(
+            model_cfg["base_model_id"],
+            torch_dtype=getattr(torch, model_cfg.get("torch_dtype", "float32")),
+            low_cpu_mem_usage=False,
+        )
+        base_model = base_model.to(model_cfg.get("device_map", "cpu"))
+
+    model = PeftModel.from_pretrained(base_model, args.adapter_path) if args.adapter_path else base_model
+    model = model.to(base_model.device)
     model.eval()
 
     out_path = Path(args.output)

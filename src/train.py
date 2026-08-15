@@ -64,20 +64,33 @@ def main() -> None:
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
-    bnb_config = BitsAndBytesConfig(
-        load_in_4bit=quant_cfg["load_in_4bit"],
-        bnb_4bit_quant_type=quant_cfg["bnb_4bit_quant_type"],
-        bnb_4bit_compute_dtype=getattr(torch, quant_cfg["bnb_4bit_compute_dtype"]),
-        bnb_4bit_use_double_quant=quant_cfg["bnb_4bit_use_double_quant"],
-    )
-
-    model = AutoModelForCausalLM.from_pretrained(
-        model_cfg["base_model_id"],
-        quantization_config=bnb_config,
-        device_map="auto",
-        trust_remote_code=model_cfg.get("trust_remote_code", False),
-        attn_implementation="flash_attention_2" if model_cfg.get("use_flash_attention_2") else None,
-    )
+    # QLoRA (4-bit) requires a CUDA GPU via bitsandbytes. On CPU/MPS-only machines,
+    # set quantization.load_in_4bit: false in the config to fall back to plain LoRA
+    # (full-precision base model, still frozen, still only training LoRA adapters).
+    if quant_cfg.get("load_in_4bit", True):
+        bnb_config = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type=quant_cfg["bnb_4bit_quant_type"],
+            bnb_4bit_compute_dtype=getattr(torch, quant_cfg["bnb_4bit_compute_dtype"]),
+            bnb_4bit_use_double_quant=quant_cfg["bnb_4bit_use_double_quant"],
+        )
+        model = AutoModelForCausalLM.from_pretrained(
+            model_cfg["base_model_id"],
+            quantization_config=bnb_config,
+            device_map="auto",
+            trust_remote_code=model_cfg.get("trust_remote_code", False),
+            attn_implementation="flash_attention_2" if model_cfg.get("use_flash_attention_2") else None,
+        )
+    else:
+        # Avoid `device_map=...` here: accelerate's meta-device dispatch path doesn't
+        # reliably materialize weights on MPS. Load eagerly, then move with `.to()`.
+        model = AutoModelForCausalLM.from_pretrained(
+            model_cfg["base_model_id"],
+            torch_dtype=getattr(torch, model_cfg.get("torch_dtype", "float32")),
+            trust_remote_code=model_cfg.get("trust_remote_code", False),
+            low_cpu_mem_usage=False,
+        )
+        model = model.to(model_cfg.get("device_map", "cpu"))
     model.config.use_cache = False
     model.config.pretraining_tp = 1
 
@@ -95,6 +108,7 @@ def main() -> None:
     training_args = TrainingArguments(
         output_dir=train_cfg["output_dir"],
         num_train_epochs=train_cfg["num_train_epochs"],
+        max_steps=train_cfg.get("max_steps", -1),
         per_device_train_batch_size=train_cfg["per_device_train_batch_size"],
         per_device_eval_batch_size=train_cfg["per_device_eval_batch_size"],
         gradient_accumulation_steps=train_cfg["gradient_accumulation_steps"],
@@ -115,6 +129,7 @@ def main() -> None:
         fp16=train_cfg["fp16"],
         report_to=train_cfg["report_to"],
         seed=train_cfg["seed"],
+        use_cpu=train_cfg.get("use_cpu", False),
         push_to_hub=args.push_to_hub_repo is not None,
         hub_model_id=args.push_to_hub_repo,
     )
